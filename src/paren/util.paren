@@ -9,51 +9,50 @@
 ;    `',(intern string :js-global)))
 
 (defun equal (a b)
-  (return (equal a b)))
+  (equal a b))
 
 (defun eql (a b)
-  (return (eql a b)))
+  (eql a b))
 
 (defun identity (thing)
-  (return thing))
+  thing)
 
 (defun to-array (array-like)
   (let ((result-arr (array)))
     (dolist (arg array-like)
       (methcall 'js-global::push result-arr arg))
-    (return result-arr)))
+    result-arr))
 
 (defun lispy-map (func arg1)
   (with-arguments-array (arguments-arr)
     (let ((result-arr (array))
 	  (ith-from-each-arg (lambda (i)
-			       (return
-				 (methcall 'js-global::map
-					   (methcall 'js-global::slice arguments-arr 1)
-					(lambda (arg) (return (getprop arg i))))))))
+			       (methcall 'js-global::map
+					 (methcall 'js-global::slice arguments-arr 1)
+					 (lambda (arg) (getprop arg i))))))
       (dotimes (index (getprop arg1 'js-global::length))
 	(methcall
 	 'js-global::push
 	 result-arr
 	 (methcall 'js-global::apply func nil (ith-from-each-arg index))))
-      (return result-arr))))
+      result-arr)))
 
 (defun merge-into (receiving-obj &rest donating-objs)
   (dolist (other-obj donating-objs)
     (for-in (prop other-obj)
 	    (setf (getprop receiving-obj prop)
 		  (aref other-obj prop))))
-  (return receiving-obj))
+  receiving-obj)
 
 (defun length (arr)
-  (return (getprop arr 'js-global::length)))
+  (getprop arr 'js-global::length))
 
 (defun subseq (arr start &optional end)
   "Just like subseq in lisp."
-  (return (methcall 'js-global::splice (copy-array arr) start (or end (length arr)))))
+  (methcall 'js-global::splice (copy-array arr) start (or end (length arr))))
 
 (defun concat (arr1 arr2)
-  (return (methcall 'js-global::concat arr1 arr2)))
+  (methcall 'js-global::concat arr1 arr2))
 
 (defun lispy-apply (func &rest rest)
   "Similar to lisp's apply method.  Takes a predicate, an object that serves as the 'this'
@@ -64,26 +63,25 @@ appended to the ..."
 			    (- (getprop rest 'js-global::length)
 			       1)))
 	(last (aref rest (- (getprop rest 'js-global::length) 1))))
-    (return
-      (methcall 'js-global::apply func
-		this
-		(if last 
-		    (methcall 'js-global::concat std-args last)
-		    std-args)))))
+    (methcall 'js-global::apply func
+	      this
+	      (if last 
+		  (methcall 'js-global::concat std-args last)
+		  std-args))))
 
 (defun collect (fun arr)
   (let ((passing-members (array)))
     (dolist (member arr)
       (if (fun member)
 	  (methcall 'js-global::push passing-members member)))
-    (return passing-members)))
+    passing-members))
 
 (defun find (desired-item arr &key (key identity) (test equal))
   (when arr
     (dolist (item arr)
       (when (funcall test desired-item (funcall key item))
-	(return item))))
-  (return nil))
+	item)))
+  nil)
 
 (defvar remove-if-not collect)
 
@@ -93,45 +91,44 @@ appended to the ..."
       (let ((n (funcall key x)))
         (when (or (equal nil m) (< n m))
           (setf m n))))
-    (return m)))
+    m))
 
 (defun every (fun &rest arrays)
   (labels ((ith-from-each-arg (i)
-             (return
-               (methcall 'jsns::map
-                         arrays
-                         (lambda (arg) (return (getprop arg i)))))))
+             (methcall 'jsns::map
+                       arrays
+                       (lambda (arg) (getprop arg i)))))
     (let  ((min-length (min-list-element arrays :key #'length)))
       (dotimes (i min-length)
         (when (not (methcall 'js-global::apply fun nil (ith-from-each-arg i)))
-          (return false))))
-    (return true)))
+          false)))
+    true))
 
 (defun some (fn arr)
   (dolist (item arr)
     (let ((result (fn item)))
       (when result
-	(return result))))
-  (return false))
+	result)))
+  false)
 
 (defun identity (i)
-  (return i))
+  i)
 
 (defun find (item sequence &key (key identity) (test equal))
   (dolist (member sequence)
     (when (funcall test item (funcall key member))
-      (return member)))
-  (return nil))
+      member))
+  nil)
 
 (defun push-on-end (obj place)
-  (return (methcall 'js-global::push place obj)))
+  (methcall 'js-global::push place obj))
 
 (defun remove (item sequence &key (key identity) (test eql))
   (let ((result (array)))
     (dolist (member sequence)
       (when (not (funcall test item (funcall key member)))
 	(push-on-end member result)))
-    (return result)))
+    result))
 
 (defun key-object-to-array (obj)
   "Converts an object like {foo : 'bar'} into an array like ['foo', 'bar'] ..."
@@ -140,27 +137,27 @@ appended to the ..."
       (for-in (key obj)
 	      (methcall 'js-global::push result key)
 	      (methcall 'js-global::push result (getprop obj key))))
-    (return result)))
+    result))
 
 (defun object-values (obj)
   (let ((result (array)))
     (for-in (key obj)
 	     (methcall 'js-global::push result (aref obj key)))
-    (return result)))
+    result))
 
 (defun keys-array-fn-to-key-object-fn (fn num-non-keyword-args)
   "Creates a function that accepts NUM-NON-KEYWORD-ARG # of normal and optional arguments, and
 then a key-object parameter (a generic object that's keys/values are keyword arguments to the
 function) from a normal defun-ed function."
-  (return (lambda (&rest args)
-	    (let ((transformed-args (methcall 'js-global::concat
-					      (subseq args 0 num-non-keyword-args)
-					      (key-object-to-array (elt args num-non-keyword-args)))))
-;	      (log "Transformed args / args")
-;	      (log transformed-args)
-;	      (log args)
-	      
-	      (return (methcall 'js-global::apply fn ps:this transformed-args))))))
+  (lambda (&rest args)
+    (let ((transformed-args (methcall 'js-global::concat
+				      (subseq args 0 num-non-keyword-args)
+				      (key-object-to-array (elt args num-non-keyword-args)))))
+					;	      (log "Transformed args / args")
+					;	      (log transformed-args)
+					;	      (log args)
+      
+      (methcall 'js-global::apply fn ps:this transformed-args))))
 		      
 				
 
@@ -170,29 +167,29 @@ function) from a normal defun-ed function."
       (let ((result (array)))
 	(dolist (item ps:this)
 	  (methcall 'js-global::push result (fn item)))
-	(return result))))
+	result)))
 
 (defaultf (getprop js-global::-Array 'jsns::prototype 'jsns::index-of)
     (lambda (sought &optional (from-index 0))
       (let ((index 0))
 	(dolist (item js-global:this)
 	  (when (and (>= index from-index) (eql item sought))
-	    (return index))
+	    index)
 	  (incf index 1))
-	(return -1))))
+	-1)))
 
 
 (defaultf (getprop js-global::-Array 'jsns::prototype 'jsns::filter)
     (lambda (fun)
-      (return (collect fun js-global:this))))
+      (collect fun js-global:this)))
 
 (defaultf (getprop js-global::-Array 'jsns::prototype 'jsns::every)
     (lambda (fun)
-      (return (every fun js-global:this))))
+      (every fun js-global:this)))
 
 (defaultf (getprop js-global::-Array 'jsns::prototype 'jsns::some)
     (lambda (fun)
-      (return (some fun js-global:this))))
+      (some fun js-global:this)))
 
 ; this isn't pretty but it works
 (defun remove-duplicates (in-arr &optional (equality-lambda eql))
@@ -208,9 +205,9 @@ to a strict === comparison."
 	    (setf working-array 
 		  (methcall 'js-global::filter working-array 
 			    (lambda (test-item)
-			      (return (not (equality-lambda
-					    test-item latest-unique-item)))))))))
-    (return out-arr)))
+			      (not (equality-lambda
+				    test-item latest-unique-item))))))))
+    out-arr))
 
 
 (defun rough-set-difference (x y)
@@ -225,7 +222,7 @@ whose string forms are compared for equality."
     
     (for-in (k h)
             (push-on-end (getprop h k) result))
-    (return result)))
+    result))
 
 (defun rough-set-union (x y)
   "Returns everything in X or Y, where X and Y are arrays
@@ -239,7 +236,7 @@ whose string forms are compared for equality."
     
     (for-in (k h)
             (push-on-end (getprop h k) result))
-    (return result)))
+    result))
 
 (defun lexicographic-compare (a b)
   "Compares to strings lexicographically, returning negative if a < b, 0 if a = b, and positive
@@ -249,21 +246,21 @@ if a > b.  Ignores case and treats `9' < `80'."
   (let ((str-a (methcall 'js-global::to-lower-case a))
 	(str-b (methcall 'js-global::to-lower-case b)))
     (let ((rv (if (< str-a str-b) -1 (if (> str-a str-b) 1 0))))
-      (return rv))))
+      rv)))
 
 (defun arrayp (obj)
-  (return (eql js-global::-array (getprop obj 'js-global::constructor))))
+  (eql js-global::-array (getprop obj 'js-global::constructor)))
 
 (defun query-serialize-value (value)
   "Given VALUE, turns it into a form-submittable value.
 QUERY-SERIALIZE-VALUE is called recursively on an array.
 URLEncodeComponent is called on strings"
   (cond
-    ((stringp value) (return (jsns::encode-u-r-i-component value)))
-    ((arrayp value) (return (methcall 'jsns::join
-                                      (lispy-map #'query-serialize-value value)
-                                      ",")))
-    (t (return value))))
+    ((stringp value) (jsns::encode-u-r-i-component value))
+    ((arrayp value) (methcall 'jsns::join
+                              (lispy-map #'query-serialize-value value)
+                              ","))
+    (t value)))
 
 (defun query-decode (str &key arrayp)
   "Given a query string (with or without the leading ?), parses the
@@ -279,16 +276,16 @@ encoded values and returns a dictionary."
                                        (value (if (elt split 1)
                                                   (jsns::decode-u-r-i-component (elt split 1))
                                                   nil)))
-                                 (return (array key value))))
+                                 (array key value)))
                              parts)))
     (when arrayp
-      (return keyvals))
+      keyvals)
     (let ((o (create)))
       (dotimes (i (length keyvals))
         (let ((key (getprop keyvals i 0))
               (val (getprop keyvals i 1)))
           (setf (getprop o key) val)))
-      (return o))))
+      o)))
                                  
                                                
 (defun query-serialize (arr-or-hash)
@@ -318,17 +315,16 @@ and then the former method is used to encode to a string."
 	  (unless (eql (- (length arr) 2) i)
 	    (setf str (+ str "&")))
           (incf i 2)))
-      (return str))))
+      str)))
 
 (defun add-parameters-to-url (url parameters)
   (let ((params-encoded (query-serialize parameters))
         (?-index (methcall 'jsns::index-of url "?")))
-    (return
-      (if (eql -1 ?-index)
-          (+ url "?" params-encoded)
-          (if (eql (- (length url) 1) ?-index)
-              (+ url params-encoded)
-              (+ url "&" params-encoded))))))
+    (if (eql -1 ?-index)
+        (+ url "?" params-encoded)
+        (if (eql (- (length url) 1) ?-index)
+            (+ url params-encoded)
+            (+ url "&" params-encoded)))))
 
 (defun ajax-request (url &key on-success on-failure on-loading on-loaded on-interactive
                      headers body (method :get) parameters )
@@ -362,20 +358,20 @@ and then the former method is used to encode to a string."
     (for-in (key obj)
 	    (methcall 'js-global::push arr key)
 	    (methcall 'js-global::push arr (getprop obj key)))
-    (return arr)))
+    arr))
 
 (defun escape-html (str)
   ;; stolen from prototype
   (let ((div (methcall 'jsns::create-element js-global:document "div"))
 	(text (methcall 'jsns::create-text-node js-global:document str)))
     (methcall 'jsns::append-child div text)
-    (return (getprop div 'js-global::inner-h-t-m-l))))
+    (getprop div 'js-global::inner-h-t-m-l)))
 
 (defun elem-by-id (id)
   (let ((result nil))
     (cond
       ((getprop document 'jsns::get-element-by-id)
-       (return (paren-util:methcall 'jsns::get-element-by-id document id))))))
+       (paren-util:methcall 'jsns::get-element-by-id document id)))))
 
 (defun remove-elem (elem)
   (let ((parent-elem (getprop elem 'js-global::parent-node)))
@@ -392,7 +388,7 @@ and then the former method is used to encode to a string."
   (let ((result (array)))
     (dolist (item arr)
       (methcall 'jsns::push result item))
-    (return result)))
+    result))
 
 ;;; UI-oriented
 
@@ -412,7 +408,7 @@ and then the former method is used to encode to a string."
 ;; show/hide elements
 (defun elem-visible? (elem)
   "Returns t if the element is not hidden"
-  (return (not (eql "none" (getprop elem 'js-global::style 'js-global::display)))))
+  (not (eql "none" (getprop elem 'js-global::style 'js-global::display))))
 
 (defun elem-hide (elem)
   "Hides the element."
@@ -434,14 +430,13 @@ and then the former method is used to encode to a string."
 (defun calculate-framep ()
   "Returns true if the javascript context is inside a frame."
   (try 
-   (return
-    (and (getprop js-global:window 'js-global::parent 'js-global::frames
-                     (getprop js-global:window 'js-global::name))
-         (<= (length (methcall 'js-global::get-elements-by-tag-name
-                               (getprop js-global::parent 'js-global:document)
-                               "frameset"))
-             0)))
-   (:catch (e) (return t))))
+   (and (getprop js-global:window 'js-global::parent 'js-global::frames
+                 (getprop js-global:window 'js-global::name))
+        (<= (length (methcall 'js-global::get-elements-by-tag-name
+                              (getprop js-global::parent 'js-global:document)
+                              "frameset"))
+            0))
+   (:catch (e) t)))
 
 (defun toplevel-window (&optional (this-window js-global::self) (require-permission t))
   "Returns the toplevel window regardless of framesets and so on."
@@ -452,9 +447,9 @@ and then the former method is used to encode to a string."
      (progn
        ;; ensure we have permissions -- this will throw an error if we don't
        (when (getprop topwin 'js-global:document 'js-global::location 'js-global::href)
-         (return topwin))
-       (return topwin))
-     (:catch (e) (return (if require-permission this-window topwin))))))
+         topwin)
+       topwin)
+     (:catch (e) (if require-permission this-window topwin)))))
 
 (defun calculate-page-scroll (&key toplevel)
   "Returns an array of length 2 with the x and y scroll."
@@ -462,15 +457,15 @@ and then the former method is used to encode to a string."
 	 (doc (if (and toplevel framep) (getprop js-global::parent 'js-global:document) js-global:document))
 	 (win (if (and toplevel framep) js-global::parent js-global::self))
 	 (doc-elem (getprop doc 'js-global::document-element)))
-    (return (array
-	     (or (getprop win 'js-global::page-x-offset)
-		 (getprop doc 'js-global::body 'js-global::scroll-left)
-		 (and doc-elem (getprop doc-elem 'js-global::scroll-left))
-		 0)
-	     (or (getprop win 'js-global::page-y-offset)
-		 (getprop doc 'js-global::body 'js-global::scroll-top)
-		 (and doc-elem (getprop doc-elem 'js-global::scroll-top))
-		 0)))))
+    (array
+     (or (getprop win 'js-global::page-x-offset)
+	 (getprop doc 'js-global::body 'js-global::scroll-left)
+	 (and doc-elem (getprop doc-elem 'js-global::scroll-left))
+	 0)
+     (or (getprop win 'js-global::page-y-offset)
+	 (getprop doc 'js-global::body 'js-global::scroll-top)
+	 (and doc-elem (getprop doc-elem 'js-global::scroll-top))
+	 0))))
     
 
 (defun calculate-max-page-scroll (&key toplevel)
@@ -483,18 +478,18 @@ and then the former method is used to encode to a string."
       ((and (getprop js-global:window 'js-global::inner-height)
 	    (getprop js-global:window 'js-global::scroll-max-y))
 ;       (log "first")
-       (return (array (getprop js-global:window 'js-global::scroll-max-x)
-		      (+ (if framep
-			     (getprop js-global::parent 'js-global::inner-height)
-			     (getprop js-global::self 'js-global::inner-height))
-			 (if framep
-			     (getprop js-global::parent 'js-global::scroll-max-y)
-			     (getprop js-global::self 'js-global::scroll-max-y))))))
+       (array (getprop js-global:window 'js-global::scroll-max-x)
+	      (+ (if framep
+		     (getprop js-global::parent 'js-global::inner-height)
+		     (getprop js-global::self 'js-global::inner-height))
+		 (if framep
+		     (getprop js-global::parent 'js-global::scroll-max-y)
+		     (getprop js-global::self 'js-global::scroll-max-y)))))
       ((> (getprop doc 'js-global::body 'js-global::scroll-height)
 	  (getprop doc 'js-global::body 'js-global::offset-height))
 ;       (log "second")
-       (return (array (getprop doc 'js-global::body 'js-global::scroll-width)
-		      (getprop doc 'js-global::body 'js-global::scroll-height))))
+       (array (getprop doc 'js-global::body 'js-global::scroll-width)
+	      (getprop doc 'js-global::body 'js-global::scroll-height)))
       (t
 ;       (log "third")
        (let* ((html-elem (methcall 'js-global::item
@@ -504,8 +499,8 @@ and then the former method is used to encode to a string."
 	      (oh (getprop html-elem 'js-global::offset-height))
 	      (body-ow (getprop doc 'js-global::body 'js-global::offset-width))
 	      (body-oh (getprop doc 'js-global::body 'js-global::offset-width)))
-	 (return (array (if (< ow body-ow) body-ow ow)
-			(if (< oh body-oh) body-oh oh))))))))
+	 (array (if (< ow body-ow) body-ow ow)
+		(if (< oh body-oh) body-oh oh)))))))
 
 (defun calculate-window-size ()
   "Returns an array of length 2 with the size of the window in pixels."
@@ -515,25 +510,25 @@ and then the former method is used to encode to a string."
     
     (cond
       ((getprop js-global::self 'js-global::inner-height)
-       (return (array (getprop relevant-window 'js-global::inner-width)
-		      (getprop relevant-window 'js-global::inner-height))))
+       (array (getprop relevant-window 'js-global::inner-width)
+	      (getprop relevant-window 'js-global::inner-height)))
       ((and (getprop js-global::document 'js-global::document-element)
 	    (getprop js-global::document 'js-global::document-element 'js-global::client-height))
        (let ((doc-elem (getprop doc 'js-global::document-element)))
-	 (return (array (getprop doc 'js-global::client-width)
-			(getprop doc 'js-global::client-height)))))
+	 (array (getprop doc 'js-global::client-width)
+		(getprop doc 'js-global::client-height))))
       ((getprop js-global::document 'js-global::body)
        (let* ((html-elem (methcall 'js-global::item
 				   (methcall 'js-global::get-elements-by-tag-name doc "html")
 				   0))
 	      (win-width (getprop html-elem 'js-global::client-width))
 	      (win-height (getprop html-elem 'js-global::client-height)))
-	 (return (array (if (eql 0 win-width)
-			    (getprop doc 'js-global::body 'js-global::client-width)
-			    win-width)
-			(if (eql 0 win-height)
-			    (getprop doc 'js-global::body 'js-global::client-height)
-			    win-height))))))))
+	 (array (if (eql 0 win-width)
+		    (getprop doc 'js-global::body 'js-global::client-width)
+		    win-width)
+		(if (eql 0 win-height)
+		    (getprop doc 'js-global::body 'js-global::client-height)
+		    win-height)))))))
       
 (defun calculate-page-size ()
   (let* ((scroll (calculate-max-page-scroll))
@@ -548,9 +543,9 @@ and then the former method is used to encode to a string."
 	 (page-width (if (< x-scroll window-width)
 			 window-width
 			 x-scroll)))
-    (return (array page-width page-height
-		   window-width window-height
-		   x-scroll y-scroll))))
+    (array page-width page-height
+	   window-width window-height
+	   x-scroll y-scroll)))
 
 ;; element or html insertion
 ;;;; HTML/JS utility
@@ -581,7 +576,7 @@ at the :top or :bottom of the element."
 			    (methcall 'jsns::insert-before element node (getprop element 'jsns::first-child)))))
       (:bottom (setf result (lambda (element node)
 			      (methcall 'jsns::append-child element node)))))
-    (return result)))
+    result))
 
 (defun write-attributes (elem attributes)
   "Given a hash table of attributes and a dom element, sets the attributes of the element
@@ -593,7 +588,7 @@ according to the attribute names."
 	      ((or (eql false value) (eql nil value))       (methcall 'jsns::remove-attributes elem name))
 	      ((eql true value) (methcall 'jsns::set-attribute elem name name))
 	      (t (methcall  'jsns::set-attribute elem name value)))))
-  (return elem))
+  elem)
 
 (defun create-elem (tag-name &optional (attributes-obj (create)))
   "Creates a DOM element with the given tag name and attributes."
@@ -604,7 +599,7 @@ according to the attribute names."
   
   (let ((elem (methcall 'jsns::create-element js-global:document tag-name)))
     (write-attributes elem attributes-obj)
-    (return elem)))
+    elem))
 
 (defun unescape-html (str)
   (let  ((node (create-elem "DIV")))
@@ -613,10 +608,10 @@ according to the attribute names."
 ;    (log node)
     (cond
       ((getprop node 'js-global::text-content)
-       (return (getprop node 'js-global::text-content)))
+       (getprop node 'js-global::text-content))
       ((getprop node 'js-global::inner-text)
-       (return (getprop node 'js-global::inner-text)))
-      (t (return str)))))
+       (getprop node 'js-global::inner-text))
+      (t str))))
 
 (defun html-content-to-dom-nodes (html-content tag-name)
   "Given some HTML content, inserts it into an anonymous element with the given tag-name (e.g. 'DIV', 'TABLE'),
@@ -630,10 +625,10 @@ and returns an array of elements."
 	  (dotimes (i (aref tag 2))
 	    (setf div (getprop div 'jsns::first-child))))
 	 (setf (getprop div 'jsns::inner-h-t-m-l) html-content))
-    (return (to-array (getprop div 'jsns::child-nodes)))))
+    (to-array (getprop div 'jsns::child-nodes))))
 
 (defun stringp (thing)
-  (return (eql "string" (ps:typeof thing))))
+  (eql "string" (ps:typeof thing)))
 
 (defun elem-insert (elem content location)
   "Location is one of :top :bottom :before :after.  Content is an html string."
@@ -653,9 +648,9 @@ and returns an array of elements."
 	       content-nodes)))
 
 (defun re-escape (text)
-  (return (methcall 'js-global::replace text
-		    (regex "/(\\/|\\.|\\*|\\+|\\?|\\||\\(|\\)|\\[|\\]|\\{|\\}|\\\\)/g")
-		    "\\$1")))
+  (methcall 'js-global::replace text
+	    (regex "/(\\/|\\.|\\*|\\+|\\?|\\||\\(|\\)|\\[|\\]|\\{|\\}|\\\\)/g")
+	    "\\$1"))
 
 ;; here is the orignal version of the above regex
 ;(defvar *re-specials* (array "/" "." "*" "+" "?" "|" "(" ")" "[" "]" "{" "}" "\\"))
@@ -663,23 +658,23 @@ and returns an array of elements."
 ;(defvar *re-specials-re* 
 ;  (funcall (lambda ()
 ;	     (let ((specials (array "/" "." "*" "+" "?" "|" "(" ")" "[" "]" "{" "}" "\\")))
-;	       (return (new (js-global::-reg-exp
+;	       (new (js-global::-reg-exp
 ;			     (+ "(\\"
 ;				(methcall 'js-global::join specials "|\\")
 ;				")")
-;			     "g")))))))
+;			     "g"))))))
 
 (defun join (strings text)
-  (return (methcall 'js-global::join strings text)))
+  (methcall 'js-global::join strings text))
 
 (defun nreverse (arr)
-  (return (methcall 'jsns::reverse arr)))
+  (methcall 'jsns::reverse arr))
 
 (defun reverse-in-place (arr)
-  (return (methcall 'jsns::reverse arr)))
+  (methcall 'jsns::reverse arr))
 
 (defun reverse (arr)
-  (return (methcall 'jsns::reverse (copy-array arr))))
+  (methcall 'jsns::reverse (copy-array arr)))
 
 (defun elem-offset (elem)
   "Returns the position of the element relative to the origin of the
@@ -690,7 +685,7 @@ window.  Returns an array in the form (left-offset top-offset)."
       (setf x (+ x (getprop elem 'jsns::offset-left))
             y (+ y (getprop elem 'jsns::offset-top))
             elem (getprop elem 'jsns::offset-parent)))
-    (return (list x y))))
+    (list x y)))
 
 (defun scroll-to-elem (elem)
   "Scrolls the window to a particular element."
