@@ -385,7 +385,7 @@ and then the former method is used to encode to a string."
 
 (defun remove-from-array (arr item)
   (let ((index (methcall 'js-global::index-of arr item)))
-    (when (!== -1 index)
+    (when (not (eql -1 index))
       (methcall 'js-global::splice arr index 1))))
 
 (defun copy-array (arr)
@@ -412,7 +412,7 @@ and then the former method is used to encode to a string."
 ;; show/hide elements
 (defun elem-visible? (elem)
   "Returns t if the element is not hidden"
-  (return (!== "none" (getprop elem 'js-global::style 'js-global::display))))
+  (return (not (eql "none" (getprop elem 'js-global::style 'js-global::display)))))
 
 (defun elem-hide (elem)
   "Hides the element."

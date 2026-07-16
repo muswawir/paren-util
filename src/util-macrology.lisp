@@ -23,7 +23,7 @@
        ,@body))
 
 (defpsmacro defaultf (place default-val)
-    `(setf ,place (if (ps:!== ,place ps:undefined)
+  `(setf ,place (if (ps:not (ps:eql ,place ps:undefined))
 		      ,place
 		      ,default-val)))
 
