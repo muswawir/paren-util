@@ -200,7 +200,7 @@ function) from a normal defun-ed function."
 to a strict === comparison."
   (let ((working-array in-arr)
 	(out-arr (array)))
-    (while t
+    (loop while t do
       (if (equal 0 (getprop working-array 'js-global::length))
 	  (break)
 	  (let ((latest-unique-item (getprop working-array 0)))
@@ -308,7 +308,7 @@ and then the former method is used to encode to a string."
 	 (methcall 'js-global::push arr value))))
     (let ((str "")
           (i 0))
-      (while (< i (length arr))
+      (loop while (< i (length arr)) do
 	(let* ((key (aref arr i))
 	       (value (aref arr (1+ i))))
 	  (setf str (+ str
@@ -686,7 +686,7 @@ and returns an array of elements."
 window.  Returns an array in the form (left-offset top-offset)."
   (let  ((x 0) 
          (y 0))
-    (while (!= nil elem)
+    (loop while (not (equal nil elem)) do
       (setf x (+ x (getprop elem 'jsns::offset-left))
             y (+ y (getprop elem 'jsns::offset-top))
             elem (getprop elem 'jsns::offset-parent)))
