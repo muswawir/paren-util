@@ -9,10 +9,10 @@
 ;    `',(intern string :js-global)))
 
 (defun equal (a b)
-  (return (== a b)))
+  (return (equal a b)))
 
 (defun eql (a b)
-  (return (=== a b)))
+  (return (eql a b)))
 
 (defun identity (thing)
   (return thing))
@@ -91,7 +91,7 @@ appended to the ..."
   (let (m)
     (dolist (x list)
       (let ((n (funcall key x)))
-        (when (or (== nil m) (< n m))
+        (when (or (equal nil m) (< n m))
           (setf m n))))
     (return m)))
 
@@ -176,7 +176,7 @@ function) from a normal defun-ed function."
     (lambda (sought &optional (from-index 0))
       (let ((index 0))
 	(dolist (item js-global:this)
-	  (when (and (>= index from-index) (=== item sought))
+	  (when (and (>= index from-index) (eql item sought))
 	    (return index))
 	  (incf index 1))
 	(return -1))))
@@ -201,7 +201,7 @@ to a strict === comparison."
   (let ((working-array in-arr)
 	(out-arr (array)))
     (while t
-      (if (== 0 (getprop working-array 'js-global::length))
+      (if (equal 0 (getprop working-array 'js-global::length))
 	  (break)
 	  (let ((latest-unique-item (getprop working-array 0)))
 	    (methcall 'js-global::push out-arr latest-unique-item)
@@ -252,7 +252,7 @@ if a > b.  Ignores case and treats `9' < `80'."
       (return rv))))
 
 (defun arrayp (obj)
-  (return (=== js-global::-array (getprop obj 'js-global::constructor))))
+  (return (eql js-global::-array (getprop obj 'js-global::constructor))))
 
 (defun query-serialize-value (value)
   "Given VALUE, turns it into a form-submittable value.
@@ -268,7 +268,7 @@ URLEncodeComponent is called on strings"
 (defun query-decode (str &key arrayp)
   "Given a query string (with or without the leading ?), parses the
 encoded values and returns a dictionary."
-  (when (=== "?" (elt str 0))
+  (when (eql "?" (elt str 0))
     (setf str (methcall 'jsns::substring str 1)))
   (let* ((parts (methcall 'jsns::split str "&"))
          (keyvals (lispy-map (lambda (x)
@@ -324,9 +324,9 @@ and then the former method is used to encode to a string."
   (let ((params-encoded (query-serialize parameters))
         (?-index (methcall 'jsns::index-of url "?")))
     (return
-      (if (=== -1 ?-index)
+      (if (eql -1 ?-index)
           (+ url "?" params-encoded)
-          (if (=== (- (length url) 1) ?-index)
+          (if (eql (- (length url) 1) ?-index)
               (+ url params-encoded)
               (+ url "&" params-encoded))))))
 
@@ -341,7 +341,7 @@ and then the former method is used to encode to a string."
 	 (method (methcall 'jsns::to-upper-case method))
 	 (on-rsc-fn (lambda ()
 		      (setf ready-state (getprop transport 'js-global::ready-state))
-		      (when (=== 4 ready-state)
+		      (when (eql 4 ready-state)
 			(funcall on-success (getprop transport 'jsns::response-text) transport)))))
     (setf (getprop transport 'js-global::onreadystatechange) on-rsc-fn)
     (when (and parameters (eql "GET" method))
@@ -400,7 +400,7 @@ and then the former method is used to encode to a string."
   (symbol-macrolet ((class-name (getprop elem 'jsns::class-name)))
     (let ((old-str (or class-name "")))
       (setf class-name
-            (if (=== "" old-str)
+            (if (eql "" old-str)
                 clz
                 (+ old-str " " clz))))))
 
@@ -528,10 +528,10 @@ and then the former method is used to encode to a string."
 				   0))
 	      (win-width (getprop html-elem 'js-global::client-width))
 	      (win-height (getprop html-elem 'js-global::client-height)))
-	 (return (array (if (=== 0 win-width)
+	 (return (array (if (eql 0 win-width)
 			    (getprop doc 'js-global::body 'js-global::client-width)
 			    win-width)
-			(if (=== 0 win-height)
+			(if (eql 0 win-height)
 			    (getprop doc 'js-global::body 'js-global::client-height)
 			    win-height))))))))
       
@@ -590,8 +590,8 @@ according to the attribute names."
 	  (let ((name (or (getprop *attribute-translations* attr) attr))
 		(value (getprop attributes attr)))
 	    (cond
-	      ((or (=== false value) (=== nil value))       (methcall 'jsns::remove-attributes elem name))
-	      ((=== true value) (methcall 'jsns::set-attribute elem name name))
+	      ((or (eql false value) (eql nil value))       (methcall 'jsns::remove-attributes elem name))
+	      ((eql true value) (methcall 'jsns::set-attribute elem name name))
 	      (t (methcall  'jsns::set-attribute elem name value)))))
   (return elem))
 
@@ -633,19 +633,19 @@ and returns an array of elements."
     (return (to-array (getprop div 'jsns::child-nodes)))))
 
 (defun stringp (thing)
-  (return (=== "string" (ps:typeof thing))))
+  (return (eql "string" (ps:typeof thing))))
 
 (defun elem-insert (elem content location)
   "Location is one of :top :bottom :before :after.  Content is an html string."
   (let* ((insert-fn (insertion-fn location))
-	 (insert-elem-tag-name (getprop (if (or (== :before location) (== :after location))
+	 (insert-elem-tag-name (getprop (if (or (equal :before location) (equal :after location))
 					       (getprop elem 'jsns::parent-node)
 					       elem)
 					   'jsns::tag-name))
 	 (content-nodes (if (stringp content)
 			    (html-content-to-dom-nodes content insert-elem-tag-name)
 			    (array content))))
-    (when (or (=== :top location) (=== :after location))
+    (when (or (eql :top location) (eql :after location))
       (methcall 'jsns::reverse content-nodes))
 
     (lispy-map (lambda (content-node)
