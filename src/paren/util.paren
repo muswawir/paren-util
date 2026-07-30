@@ -195,19 +195,18 @@ function) from a normal defun-ed function."
 (defun remove-duplicates (in-arr &optional (equality-lambda eql))
   "Removes duplicates in the given array using the given equality function, which defaults
 to a strict === comparison."
-  (let ((working-array in-arr)
-	(out-arr (array)))
-    (loop while t do
-      (if (equal 0 (getprop working-array 'js-global::length))
-	  (break)
-	  (let ((latest-unique-item (getprop working-array 0)))
-	    (methcall 'js-global::push out-arr latest-unique-item)
-	    (setf working-array 
-		  (methcall 'js-global::filter working-array 
-			    (lambda (test-item)
-			      (not (equality-lambda
-				    test-item latest-unique-item))))))))
-    out-arr))
+  (let ((result (array)))
+    (dotimes (i (length in-arr))
+      (let ((item (aref in-arr i))
+            (found nil)
+            (j 0))
+        (loop while (and (< j (length result)) (not found)) do
+          (when (equality-lambda (aref result j) item)
+            (setf found t))
+          (setf j (1+ j)))
+        (unless found
+          (chain result (push item)))))
+    result))
 
 
 (defun rough-set-difference (x y)
