@@ -25,19 +25,27 @@
 
 (defun lispy-map (func arg1)
   "Map FUNC over ARG1 and the remaining array arguments elementwise.
-The argument slice is taken once; each index builds one argument array."
-  (with-arguments-array (arguments-arr)
-    (let ((result-arr (array))
-	  (rest-args (methcall 'js-global::slice arguments-arr 1))
-	  (len (getprop arg1 'js-global::length)))
-      (dotimes (index len)
-	(let ((ith-args (array)))
-	  (dolist (arg rest-args)
-	    (methcall 'js-global::push ith-args (getprop arg index)))
-	  (methcall 'js-global::push
-		    result-arr
-		    (methcall 'js-global::apply func nil ith-args))))
-      result-arr)))
+Two-argument calls (the only shape used in this codebase) skip the arguments
+copy and the per-index argument arrays with direct calls; longer calls take
+the general path below."
+  (if (eql 2 (getprop js-global::arguments 'length))
+      (let ((result-arr (array))
+	    (len (getprop arg1 'js-global::length)))
+	(dotimes (index len)
+	  (methcall 'js-global::push result-arr (funcall func (aref arg1 index))))
+	result-arr)
+      (with-arguments-array (arguments-arr)
+	(let ((result-arr (array))
+	      (rest-args (methcall 'js-global::slice arguments-arr 1))
+	      (len (getprop arg1 'js-global::length)))
+	  (dotimes (index len)
+	    (let ((ith-args (array)))
+	      (dolist (arg rest-args)
+		(methcall 'js-global::push ith-args (getprop arg index)))
+	      (methcall 'js-global::push
+			result-arr
+			(methcall 'js-global::apply func nil ith-args))))
+	  result-arr))))
 
 (defun merge-into (receiving-obj &rest donating-objs)
   (dolist (other-obj donating-objs)
@@ -377,10 +385,9 @@ and then the former method is used to encode to a string."
       (methcall 'js-global::splice arr index 1))))
 
 (defun copy-array (arr)
-  (let ((result (array)))
-    (dolist (item arr)
-      (methcall 'jsns::push result item))
-    result))
+  "Fresh copy of array ARR via the native slice: one call, no per-element
+loop. ARR must be a real array (use TO-ARRAY for array-like objects)."
+  (methcall 'jsns::slice arr 0))
 
 ;;; UI-oriented
 
