@@ -24,17 +24,19 @@
     result-arr))
 
 (defun lispy-map (func arg1)
+  "Map FUNC over ARG1 and the remaining array arguments elementwise.
+The argument slice is taken once; each index builds one argument array."
   (with-arguments-array (arguments-arr)
     (let ((result-arr (array))
-	  (ith-from-each-arg (lambda (i)
-			       (methcall 'js-global::map
-					 (methcall 'js-global::slice arguments-arr 1)
-					 (lambda (arg) (getprop arg i))))))
-      (dotimes (index (getprop arg1 'js-global::length))
-	(methcall
-	 'js-global::push
-	 result-arr
-	 (methcall 'js-global::apply func nil (ith-from-each-arg index))))
+	  (rest-args (methcall 'js-global::slice arguments-arr 1))
+	  (len (getprop arg1 'js-global::length)))
+      (dotimes (index len)
+	(let ((ith-args (array)))
+	  (dolist (arg rest-args)
+	    (methcall 'js-global::push ith-args (getprop arg index)))
+	  (methcall 'js-global::push
+		    result-arr
+		    (methcall 'js-global::apply func nil ith-args))))
       result-arr)))
 
 (defun merge-into (receiving-obj &rest donating-objs)
@@ -76,13 +78,6 @@ appended to the ..."
 	  (methcall 'js-global::push passing-members member)))
     passing-members))
 
-(defun find (desired-item arr &key (key identity) (test equal))
-  (when arr
-    (dolist (item arr)
-      (when (funcall test desired-item (funcall key item))
-	item)))
-  nil)
-
 (defvar remove-if-not collect)
 
 (defun min-list-element (list &key (key #'identity))
@@ -94,14 +89,13 @@ appended to the ..."
     m))
 
 (defun every (fun &rest arrays)
-  (labels ((ith-from-each-arg (i)
-             (methcall 'jsns::map
-                       arrays
-                       (lambda (arg) (getprop arg i)))))
-    (let  ((min-length (min-list-element arrays :key #'length)))
-      (dotimes (i min-length)
-        (when (not (methcall 'js-global::apply fun nil (ith-from-each-arg i)))
-          false)))
+  (let ((min-length (min-list-element arrays :key #'length)))
+    (dotimes (i min-length)
+      (let ((ith-args (array)))
+	(dolist (arr arrays)
+	  (methcall 'js-global::push ith-args (getprop arr i)))
+	(when (not (methcall 'js-global::apply fun nil ith-args))
+	  false)))
     true))
 
 (defun some (fn arr)
@@ -110,9 +104,6 @@ appended to the ..."
       (when result
 	result)))
   false)
-
-(defun identity (i)
-  i)
 
 (defun find (item sequence &key (key identity) (test equal))
   (dolist (member sequence)
@@ -199,8 +190,9 @@ to a strict === comparison."
     (dotimes (i (length in-arr))
       (let ((item (aref in-arr i))
             (found nil)
-            (j 0))
-        (loop while (and (< j (length result)) (not found)) do
+            (j 0)
+            (result-len (length result)))
+        (loop while (and (< j result-len) (not found)) do
           (when (equality-lambda (aref result j) item)
             (setf found t))
           (setf j (1+ j)))
@@ -303,15 +295,16 @@ and then the former method is used to encode to a string."
 	 (methcall 'js-global::push arr key)
 	 (methcall 'js-global::push arr value))))
     (let ((str "")
-          (i 0))
-      (loop while (< i (length arr)) do
+          (i 0)
+          (arr-len (length arr)))
+      (loop while (< i arr-len) do
 	(let* ((key (aref arr i))
 	       (value (aref arr (1+ i))))
 	  (setf str (+ str
 		       (js-global::encode-u-r-i-component key)
 		       "="
                        (query-serialize-value value)))
-	  (unless (eql (- (length arr) 2) i)
+	  (unless (eql (- arr-len 2) i)
 	    (setf str (+ str "&")))
           (incf i 2)))
       str)))
