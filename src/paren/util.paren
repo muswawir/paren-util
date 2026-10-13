@@ -58,8 +58,11 @@ the general path below."
   (getprop arr 'js-global::length))
 
 (defun subseq (arr start &optional end)
-  "Just like subseq in lisp."
-  (methcall 'js-global::splice (copy-array arr) start (or end (length arr))))
+  "Just like subseq in lisp. An explicit END of 0 is honoured: the
+   old (OR END ...) read it as omitted (0 is falsy in JS) and
+   returned the whole array."
+  (methcall 'js-global::slice arr start
+            (if (eql end undefined) (length arr) end)))
 
 (defun concat (arr1 arr2)
   (methcall 'js-global::concat arr1 arr2))
@@ -103,20 +106,20 @@ appended to the ..."
 	(dolist (arr arrays)
 	  (methcall 'js-global::push ith-args (getprop arr i)))
 	(when (not (methcall 'js-global::apply fun nil ith-args))
-	  false)))
+	  (return-from every false))))
     true))
 
 (defun some (fn arr)
   (dolist (item arr)
     (let ((result (fn item)))
       (when result
-	result)))
+	(return-from some result))))
   false)
 
 (defun find (item sequence &key (key identity) (test equal))
   (dolist (member sequence)
     (when (funcall test item (funcall key member))
-      member))
+      (return-from find member)))
   nil)
 
 (defun push-on-end (obj place)
@@ -170,12 +173,15 @@ function) from a normal defun-ed function."
 
 (defaultf (getprop js-global::-Array 'jsns::prototype 'jsns::index-of)
     (lambda (sought &optional (from-index 0))
-      (let ((index 0))
+      ;; The match index used to be evaluated and discarded, so the
+      ;; fallback always returned -1.
+      (let ((result -1)
+            (index 0))
 	(dolist (item js-global:this)
-	  (when (and (>= index from-index) (eql item sought))
-	    index)
+	  (when (and (eql result -1) (>= index from-index) (eql item sought))
+	    (setf result index))
 	  (incf index 1))
-	-1)))
+	result)))
 
 
 (defaultf (getprop js-global::-Array 'jsns::prototype 'jsns::filter)
@@ -268,23 +274,30 @@ encoded values and returns a dictionary."
     (setf str (methcall 'jsns::substring str 1)))
   (let* ((parts (methcall 'jsns::split str "&"))
          (keyvals (lispy-map (lambda (x)
-                               (let*  ((split (methcall 'jsns::split x "="))
-                                       (key (jsns::decode-u-r-i-component (if split
-                                                                              (elt split 0)
-                                                                              x)))
-                                       (value (if (elt split 1)
-                                                  (jsns::decode-u-r-i-component (elt split 1))
-                                                  nil)))
+                               ;; Split on the FIRST = only: a value
+                               ;; may itself contain = (JS split with
+                               ;; a limit discards the remainder).
+                               (let* ((eq (methcall 'jsns::index-of x "="))
+                                      (key (jsns::decode-u-r-i-component
+                                            (if (>= eq 0)
+                                                (methcall 'jsns::substring x 0 eq)
+                                                x)))
+                                      (value (if (>= eq 0)
+                                                 (jsns::decode-u-r-i-component
+                                                  (methcall 'jsns::substring x (1+ eq)))
+                                                 nil)))
                                  (array key value)))
                              parts)))
-    (when arrayp
-      keyvals)
-    (let ((o (create)))
-      (dotimes (i (length keyvals))
-        (let ((key (getprop keyvals i 0))
-              (val (getprop keyvals i 1)))
-          (setf (getprop o key) val)))
-      o)))
+    ;; :ARRAYP used to be computed and discarded; the object was
+    ;; returned either way.
+    (if arrayp
+        keyvals
+        (let ((o (create)))
+          (dotimes (i (length keyvals))
+            (let ((key (getprop keyvals i 0))
+                  (val (getprop keyvals i 1)))
+              (setf (getprop o key) val)))
+          o))))
                                  
                                                
 (defun query-serialize (arr-or-hash)

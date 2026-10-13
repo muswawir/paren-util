@@ -37,8 +37,23 @@
 (defpsmacro defaultf (place default-val)
   ;; Set PLACE to DEFAULT-VAL when PLACE is undefined, else leave it alone.
   ;; PLACE is read once; DEFAULT-VAL is evaluated only when PLACE is
-  ;; undefined; no store happens when PLACE is already defined.
-  (ps:with-ps-gensyms (current)
-    `(let ((,current ,place))
-       (when (ps:eql ,current ps:undefined)
-         (setf ,place ,default-val)))))
+  ;; undefined; no store happens when PLACE is already defined. For
+  ;; GETPROP/AREF places the container is bound once, so a
+  ;; side-effecting container form runs exactly once and the store
+  ;; lands on the same object that was read; other place shapes fall
+  ;; back to naming PLACE twice.
+  (ps:with-ps-gensyms (current container)
+    (if (and (consp place) (member (first place) '(getprop aref slot-value)))
+        (destructuring-bind (op obj &rest keys) place
+          ;; Key/index subforms are bound once too: they used to be
+          ;; evaluated twice (read + store), so a side-effecting key
+          ;; ran twice and could read one slot and write another.
+          (let ((key-vars (loop for k in keys collect (gensym "KEY"))))
+            `(let* ((,container ,obj)
+                    ,@(mapcar (lambda (v k) (list v k)) key-vars keys)
+                    (,current (,op ,container ,@key-vars)))
+               (when (ps:eql ,current ps:undefined)
+                 (setf (,op ,container ,@key-vars) ,default-val)))))
+        `(let ((,current ,place))
+           (when (ps:eql ,current ps:undefined)
+             (setf ,place ,default-val))))))
